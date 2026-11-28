@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IsolaOpt | Otimização Térmica & Sustentabilidade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+  <!-- Cabeçalho -->
+  <header class="bg-emerald-800 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap justify-between items-center">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">IsolaOpt <span class="text-emerald-300 font-normal text-base">| Engenharia Térmica</span></h1>
+        <p class="text-xs text-emerald-100">Otimização Econômica de Espessura de Isolamento via Cálculo Diferencial (SymPy)</p>
+      </div>
+      <div class="flex gap-3 mt-2 sm:mt-0">
+        <a href="/api/exportar/csv" class="bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded text-sm font-medium border border-emerald-500 transition">
+          Exportar CSV
+        </a>
+        <label class="bg-white text-emerald-900 hover:bg-emerald-50 px-3 py-1.5 rounded text-sm font-medium cursor-pointer transition">
+          Importar JSON
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importarJSON(event)" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+    
+    <!-- Coluna Esquerda: Formulário da Persona -->
+    <section class="lg:col-span-4 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <h2 class="text-lg font-bold text-slate-800 mb-1">Parâmetros do Projeto</h2>
+      <p class="text-xs text-slate-500 mb-4">Insira os dados térmicos e financeiros da edificação.</p>
+
+      <form id="formOtimizacao" class="space-y-3 text-sm">
+        <div>
+          <label class="block font-medium text-slate-700">Nome do Cenário</label>
+          <input type="text" id="nome_cenario" value="Galpão Industrial - Climatização" required class="w-full mt-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" />
+        </div>
+
+        <div>
+          <label class="block font-medium text-slate-700">Material Isolante (Preset Real)</label>
+          <select id="material_preset" onchange="aplicarPresetMaterial()" class="w-full mt-1 px-3 py-2 border rounded-lg bg-slate-50">
+            <option value="pu">Poliuretano Expandido - PU (k = 0.024 | R$ 850/m³)</option>
+            <option value="eps">EPS Alta Densidade (k = 0.035 | R$ 420/m³)</option>
+            <option value="la">Lã de Rocha (k = 0.040 | R$ 680/m³)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700">Condutividade k (W/m·K)</label>
+            <input type="number" step="0.001" id="k_isolante" value="0.024" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700">Custo Material (R$/m³)</label>
+            <input type="number" step="1" id="custo_m3" value="850" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700">Área Envoltória (m²)</label>
+            <input type="number" step="1" id="area_m2" value="500" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700">ΔT Médio (°C)</label>
+            <input type="number" step="0.5" id="delta_t" value="12" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700">Operação (horas/ano)</label>
+            <input type="number" step="10" id="horas_ano" value="4380" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700">Tarifa Energia (R$/kWh)</label>
+            <input type="number" step="0.01" id="tarifa_kwh" value="0.88" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700">COP Refrigeração</label>
+            <input type="number" step="0.1" id="cop" value="3.2" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700">R_paredes (m²·K/W)</label>
+            <input type="number" step="0.01" id="r_paredes" value="0.45" required class="w-full mt-1 px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-medium text-slate-700 text-xs">Juros (% a.a.)</label>
+            <input type="number" step="0.5" id="taxa_juros_pct" value="10" required class="w-full mt-1 px-2 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 text-xs">Vida Útil (anos)</label>
+            <input type="number" step="1" id="vida_util" value="15" required class="w-full mt-1 px-2 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 text-xs">Máx. x (m)</label>
+            <input type="number" step="0.01" id="x_max" value="0.30" required class="w-full mt-1 px-2 py-2 border rounded-lg" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg shadow transition mt-2">
+          Calcular Espessura Ótima
+        </button>
+      </form>
+    </section>
+
+    <!-- Coluna Direita: Resultados, Gráfico e Justificativa Matemática -->
+    <section class="lg:col-span-8 space-y-6">
+      
+      <!-- Cards de KPI -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-emerald-600">
+          <span class="text-xs text-slate-500 uppercase font-semibold">Espessura Ótima (x*)</span>
+          <p id="kpi_espessura" class="text-2xl font-bold text-emerald-700 mt-1">-- cm</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-600">
+          <span class="text-xs text-slate-500 uppercase font-semibold">Custo Total Ótimo</span>
+          <p id="kpi_custo_otimo" class="text-xl font-bold text-slate-800 mt-1">R$ --/ano</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-amber-500">
+          <span class="text-xs text-slate-500 uppercase font-semibold">Economia Líquida</span>
+          <p id="kpi_economia" class="text-xl font-bold text-emerald-600 mt-1">R$ --/ano</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-purple-600">
+          <span class="text-xs text-slate-500 uppercase font-semibold">Payback Simples</span>
+          <p id="kpi_payback" class="text-xl font-bold text-slate-800 mt-1">-- anos</p>
+        </div>
+      </div>
+
+      <!-- Gráfico de Trade-off -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="text-base font-bold text-slate-800 mb-3">Análise Gráfica de Trade-Off: Custo Energético vs. Isolamento</h3>
+        <div class="h-72">
+          <canvas id="graficoCustos"></canvas>
+        </div>
+      </div>
+
+      <!-- Seção Obrigatória: Como a solução foi escolhida -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-emerald-200">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded">AUDITORIA SYMPY</span>
+          <h3 class="text-lg font-bold text-slate-800">Como a solução foi escolhida</h3>
+        </div>
+        
+        <div class="space-y-3 text-sm text-slate-700 leading-relaxed">
+          <p><strong>1. Modelagem da Função Objetivo:</strong> O custo anualizado por metro quadrado é modelado pela soma do gasto energético de refrigeração e do custo anualizado do isolante:</p>
+          <div id="latex_funcao" class="bg-slate-50 p-3 rounded border text-center overflow-x-auto">
+            $$C_{\text{total}}(x) = \frac{A}{R_{\text{paredes}} + \frac{x}{k}} + B \cdot x$$
+          </div>
+
+          <p><strong>2. Critério da Primeira Derivada (\(C'_{\text{total}}(x) = 0\)):</strong> Igualando a taxa de variação do custo a zero para localizar o ponto crítico:</p>
+          <div id="latex_d1" class="bg-slate-50 p-3 rounded border text-center overflow-x-auto">
+            $$C'_{\text{total}}(x) = B - \frac{A}{k \left(R_{\text{paredes}} + \frac{x}{k}\right)^2} = 0 \implies x^* = \sqrt{\frac{A \cdot k}{B}} - k \cdot R_{\text{paredes}}$$
+          </div>
+
+          <p><strong>3. Critério da Segunda Derivada (\(C''_{\text{total}}(x^*) > 0\)):</strong> Avaliando a concavidade no ponto ótimo encontrado:</p>
+          <div id="latex_d2" class="bg-slate-50 p-3 rounded border text-center overflow-x-auto">
+            $$C''_{\text{total}}(x) = \frac{2A}{k^2 \left(R_{\text{paredes}} + \frac{x}{k}\right)^3}$$
+          </div>
+
+          <div class="bg-emerald-50 border-l-4 border-emerald-600 p-4 rounded-r text-emerald-950">
+            <p class="font-semibold">Parecer Matemático do Sistema:</p>
+            <p id="texto_parecer" class="mt-1">Execute uma simulação para visualizar a justificativa completa.</p>
+            <p id="texto_sensibilidade" class="mt-2 text-xs text-emerald-800 font-medium"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Histórico Persistido no SQLite -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="text-base font-bold text-slate-800 mb-3">Cenários Salvos no Banco de Dados (SQLite)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-slate-600 uppercase">
+              <tr>
+                <th class="p-2">Cenário</th>
+                <th class="p-2">Material</th>
+                <th class="p-2">x* (cm)</th>
+                <th class="p-2">Custo Ótimo/ano</th>
+                <th class="p-2">Economia/ano</th>
+                <th class="p-2">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaHistorico" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    let chartInstance = null;
+
+    const presets = {
+      pu: { nome: "Poliuretano (PU)", k: 0.024, custo: 850 },
+      eps: { nome: "EPS Alta Densidade", k: 0.035, custo: 420 },
+      la: { nome: "Lã de Rocha", k: 0.040, custo: 680 }
+    };
+
+    function aplicarPresetMaterial() {
+      const sel = document.getElementById("material_preset").value;
+      document.getElementById("k_isolante").value = presets[sel].k;
+      document.getElementById("custo_m3").value = presets[sel].custo;
+    }
+
+    document.getElementById("formOtimizacao").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sel = document.getElementById("material_preset").value;
+      const payload = {
+        nome_cenario: document.getElementById("nome_cenario").value,
+        material: presets[sel].nome,
+        area_m2: parseFloat(document.getElementById("area_m2").value),
+        delta_t: parseFloat(document.getElementById("delta_t").value),
+        horas_ano: parseFloat(document.getElementById("horas_ano").value),
+        tarifa_kwh: parseFloat(document.getElementById("tarifa_kwh").value),
+        cop: parseFloat(document.getElementById("cop").value),
+        r_paredes: parseFloat(document.getElementById("r_paredes").value),
+        k_isolante: parseFloat(document.getElementById("k_isolante").value),
+        custo_m3: parseFloat(document.getElementById("custo_m3").value),
+        taxa_juros: parseFloat(document.getElementById("taxa_juros_pct").value) / 100.0,
+        vida_util: parseInt(document.getElementById("vida_util").value),
+        x_max: parseFloat(document.getElementById("x_max").value)
+      };
+
+      const resp = await fetch("/api/calcular", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json();
+        alert("Erro: " + err.detail);
+        return;
+      }
+
+      const data = await resp.json();
+      atualizarInterface(data.resultado);
+      carregarHistorico();
+    });
+
+    function atualizarInterface(res) {
+      document.getElementById("kpi_espessura").innerText = `${res.x_otimo_cm} cm`;
+      document.getElementById("kpi_custo_otimo").innerText = `R$ ${res.custo_total_otimo_anual.toLocaleString('pt-BR')}`;
+      document.getElementById("kpi_economia").innerText = `R$ ${res.economia_anual.toLocaleString('pt-BR')}`;
+      document.getElementById("kpi_payback").innerText = `${res.payback_anos} anos`;
+
+      document.getElementById("texto_parecer").innerText = res.regra_decisao;
+      document.getElementById("texto_sensibilidade").innerText =
+        `Análise de Sensibilidade (${res.sensibilidade.cenario}): A espessura ótima passaria para ${res.sensibilidade.nova_espessura_cm} cm (${res.sensibilidade.variacao_cm >= 0 ? '+' : ''}${res.sensibilidade.variacao_cm} cm).`;
+
+      renderizarGrafico(res.grafico);
+      if (window.MathJax) MathJax.typesetPromise();
+    }
+
+    function renderizarGrafico(g) {
+      const ctx = document.getElementById("graficoCustos").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: g.espessuras_cm,
+          datasets: [
+            {
+              label: "Custo Total Anual (R$)",
+              data: g.custo_total,
+              borderColor: "#059669",
+              backgroundColor: "rgba(5, 150, 105, 0.1)",
+              borderWidth: 3,
+              tension: 0.3
+            },
+            {
+              label: "Perda Térmica / Energia (R$)",
+              data: g.custo_energia,
+              borderColor: "#ef4444",
+              borderDash: [5, 5],
+              borderWidth: 2,
+              tension: 0.3
+            },
+            {
+              label: "Investimento Isolante Anualizado (R$)",
+              data: g.custo_material,
+              borderColor: "#3b82f6",
+              borderDash: [5, 5],
+              borderWidth: 2,
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { title: { display: true, text: "Espessura do Isolante (cm)" } },
+            y: { title: { display: true, text: "Custo Anual (R$/ano)" } }
+          }
+        }
+      });
+    }
+
+    async function carregarHistorico() {
+      const resp = await fetch("/api/historico");
+      const lista = await resp.json();
+      const tbody = document.getElementById("tabelaHistorico");
+      tbody.innerHTML = lista.map(item => `
+        <tr>
+          <td class="p-2 font-medium">${item.nome_cenario}</td>
+          <td class="p-2">${item.material}</td>
+          <td class="p-2 font-bold text-emerald-700">${item.x_otimo_cm} cm</td>
+          <td class="p-2">R$ ${item.custo_total_otimo_anual.toLocaleString('pt-BR')}</td>
+          <td class="p-2 text-emerald-600">R$ ${item.economia_anual.toLocaleString('pt-BR')}</td>
+          <td class="p-2">
+            <button onclick="deletarItem(${item.id})" class="text-red-600 hover:underline">Excluir</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function deletarItem(id) {
+      await fetch(`/api/historico/${id}`, { method: "DELETE" });
+      carregarHistorico();
+    }
+
+    async function importarJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const formData = new FormData();
+      formData.append("file", file);
+      const resp = await fetch("/api/importar/json", { method: "POST", body: formData });
+      const data = await resp.json();
+      alert(data.mensagem || data.detail);
+      carregarHistorico();
+    }
+
+    // Executa cálculo inicial ao abrir a página
+    window.onload = () => {
+      carregarHistorico();
+      document.getElementById("formOtimizacao").dispatchEvent(new Event("submit"));
+    };
+  </script>
+</body>
+</html>
